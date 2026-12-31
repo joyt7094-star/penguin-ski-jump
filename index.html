@@ -210,7 +210,7 @@
     </div>
   </div>
 
-  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.3</div>
+  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.4</div>
 
   <script>
     (function () {
@@ -220,10 +220,10 @@
       // 定数・ワールド設定（オリンピック級インフレ設計）
       // ==========================================
       const STORAGE_KEY = 'penguin_ski_jump_olympic_best_v1';
-      const RAMP_LENGTH = 580;        // タワー助走路の長さ
+      const RAMP_LENGTH = 1740;       // タワー助走路の長さ（滑空までの「ため」を長く）
       const RAMP_START_Y = 340;       // 助走スタート高さ
       const RAMP_END_Y = 120;         // ジャンプ台先端高さ
-      const SLOPE_START_X = 660;      // ランディングバーン開始位置
+      const SLOPE_START_X = 1820;     // ランディングバーン開始位置（助走路の先）
       const SLOPE_DROP = 0.24;        // 急勾配のランディングバーン傾斜
       const PIXELS_PER_METER = 9.5;   // 500m〜1500m+が狙えるスケール
       const GRAVITY = 560;            // 爽快に滞空する軽めの重力
@@ -788,7 +788,7 @@
         if (state === 'title') {
           return;
         } else if (state === 'runup') {
-          penguin.vx = Math.min(penguin.vx + 290 * dt, 690);
+          penguin.vx = Math.min(penguin.vx + 200 * dt, 690);
           penguin.x += penguin.vx * dt;
           penguin.y = getRampY(penguin.x);
           const nextY = getRampY(penguin.x + 8);
@@ -881,7 +881,7 @@
           }
         } else if (state === 'slide') {
           // 急勾配ランディングバーンに沿って爽快に超長滑走
-          penguin.vx -= (22 + penguin.vx * 0.0633) * dt; // 滑走距離を従来の約3倍に
+          penguin.vx -= (66 + penguin.vx * 0.19) * dt;
           penguin.x += Math.max(0, penguin.vx) * dt;
           penguin.y = getSlopeY(penguin.x);
           penguin.angle = getSlopeAngle(penguin.x);
