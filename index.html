@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ペンギン・スキージャンプ オリンピック版</title>
+  <title>FLY PEN | ペンギン・スキージャンプ</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="FLY PEN" />
+  <meta property="og:description" content="タップ3回でどこまで飛べる？ペンギンのスキージャンプゲーム" />
+  <meta property="og:image" content="https://joyt7094-star.github.io/penguin-ski-jump/og.jpg" />
+  <meta property="og:url" content="https://joyt7094-star.github.io/penguin-ski-jump/" />
+  <meta name="twitter:card" content="summary_large_image" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
   <style>
@@ -134,6 +140,30 @@
     </div>
   </div>
 
+
+  <!-- タイトル画面 -->
+  <div id="titleOverlay" class="fixed inset-0 z-40 flex items-center justify-center p-4">
+    <div class="glass-result rounded-3xl p-6 sm:p-8 w-full max-w-sm text-center animate-pop relative overflow-hidden">
+      <div class="text-6xl mb-1">🐧</div>
+      <h1 class="font-num text-5xl sm:text-6xl font-bold text-slate-900 leading-tight tracking-wide">FLY PEN</h1>
+      <p class="text-sm font-black tracking-widest text-sky-600 mt-1 mb-4">ペンギン・スキージャンプ</p>
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 text-amber-900 text-sm font-bold mb-5 border border-amber-300/70">
+        <span class="text-amber-500">★ BEST</span>
+        <span id="titleBest" class="font-num text-base font-bold">0.0</span>
+        <span class="font-num text-xs">m</span>
+      </div>
+      <div class="text-left text-sm font-bold text-slate-600 bg-sky-50 rounded-2xl px-4 py-3 mb-5 space-y-1.5">
+        <p>① 光るラインでタップして踏み切る</p>
+        <p>② 金のリングでタップしてブースト</p>
+        <p>③ 着地直前でタップして腹ばい滑走</p>
+      </div>
+      <button id="startBtn"
+        class="w-full py-4 px-6 rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 hover:from-sky-300 hover:to-sky-500 text-white font-black text-xl shadow-[0_6px_0_#0369a1] btn-bubble cursor-pointer">
+        スタート！
+      </button>
+    </div>
+  </div>
+
   <!-- 終了画面オーバーレイ（目標ラインなし・今回の飛距離＋BEST＋X投稿＋即リトライ） -->
   <div id="resultOverlay" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[3px]">
     <div class="glass-result rounded-3xl p-6 sm:p-8 w-full max-w-sm text-center animate-pop relative overflow-hidden">
@@ -170,14 +200,15 @@
           <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
           </svg>
-          <span>Xに投稿</span>
+          <span>画像つきで共有</span>
         </button>
       </div>
-      <p class="text-[11px] text-slate-500 font-bold mt-4">スペースキー / 画面タップでも即リトライ</p>
+      <button id="backTitleBtn" class="mt-3 text-sm font-bold text-slate-500 underline cursor-pointer">タイトルに戻る</button>
+      <p class="text-[11px] text-slate-500 font-bold mt-2">スペースキー / 画面タップでも即リトライ</p>
     </div>
   </div>
 
-  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.0</div>
+  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.1</div>
 
   <script>
     (function () {
@@ -294,6 +325,10 @@
       const newBestBadge = document.getElementById('newBestBadge');
       const retryBtn = document.getElementById('retryBtn');
       const shareXBtn = document.getElementById('shareXBtn');
+      const titleOverlay = document.getElementById('titleOverlay');
+      const titleBest = document.getElementById('titleBest');
+      const startBtn = document.getElementById('startBtn');
+      const backTitleBtn = document.getElementById('backTitleBtn');
       const muteBtn = document.getElementById('muteBtn');
       const iconSoundOn = document.getElementById('iconSoundOn');
       const iconSoundOff = document.getElementById('iconSoundOff');
@@ -347,7 +382,7 @@
       let height = window.innerHeight;
       let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      let state = 'runup'; // 'runup' | 'air' | 'slide' | 'crash' | 'result'
+      let state = 'title'; // 'title' | 'runup' | 'air' | 'slide' | 'crash' | 'result'
       let bestDistance = loadBest();
       let currentDistance = 0;
       let resultReadyTime = 0;
@@ -466,8 +501,8 @@
       }
 
       // 即時リトライ（1秒以内）
-      function resetGame() {
-        state = 'runup';
+      function resetGame(toTitle = false) {
+        state = toTitle ? 'title' : 'runup';
         currentDistance = 0;
         combo = 0;
         flashAlpha = 0;
@@ -506,8 +541,17 @@
         resultOverlay.classList.add('hidden');
         resultOverlay.classList.remove('flex');
         newBestBadge.classList.add('hidden');
-        actionHint.style.opacity = '1';
-        actionHint.firstElementChild.textContent = '光るラインで タップ / スペースキー！';
+        titleBest.textContent = bestDistance.toFixed(1);
+        if (toTitle) {
+          titleOverlay.classList.remove('hidden');
+          titleOverlay.classList.add('flex');
+          actionHint.style.opacity = '0';
+        } else {
+          titleOverlay.classList.add('hidden');
+          titleOverlay.classList.remove('flex');
+          actionHint.style.opacity = '1';
+          actionHint.firstElementChild.textContent = '光るラインで タップ / スペースキー！';
+        }
       }
 
       function showResult() {
@@ -549,6 +593,7 @@
       // ==========================================
       function handleAction() {
         sound.init();
+        if (state === 'title') return;
 
         if (state === 'result') {
           if (performance.now() - resultReadyTime > 220) {
@@ -738,7 +783,9 @@
           if (cf.life <= 0) confetti.splice(i, 1);
         }
 
-        if (state === 'runup') {
+        if (state === 'title') {
+          return;
+        } else if (state === 'runup') {
           penguin.vx = Math.min(penguin.vx + 290 * dt, 690);
           penguin.x += penguin.vx * dt;
           penguin.y = getRampY(penguin.x);
@@ -1408,7 +1455,8 @@
       window.addEventListener('keydown', (e) => {
         if (e.code === 'Space' && !e.repeat) {
           e.preventDefault();
-          handleAction();
+          if (state === 'title') { sound.init(); resetGame(); }
+          else handleAction();
         }
       });
 
@@ -1417,11 +1465,69 @@
         resetGame();
       });
 
-      shareXBtn.addEventListener('click', (e) => {
+      function makeResultCard() {
+        return new Promise((resolve) => {
+          const c = document.createElement('canvas');
+          c.width = 1200; c.height = 630;
+          const g = c.getContext('2d');
+          const finish = () => {
+            g.fillStyle = 'rgba(2, 6, 23, 0.45)';
+            g.fillRect(0, 0, 1200, 630);
+            g.textAlign = 'center';
+            g.fillStyle = '#bae6fd';
+            g.font = '900 44px "Zen Maru Gothic", sans-serif';
+            g.fillText('FLY PEN', 600, 130);
+            g.fillStyle = '#ffffff';
+            g.font = '700 40px "Zen Maru Gothic", sans-serif';
+            g.fillText('今回の飛距離', 600, 240);
+            g.font = '700 190px Fredoka, "Zen Maru Gothic", sans-serif';
+            g.fillText(currentDistance.toFixed(1) + 'm', 600, 440);
+            g.fillStyle = '#fde047';
+            g.font = '900 46px "Zen Maru Gothic", sans-serif';
+            g.fillText('★ BEST ' + bestDistance.toFixed(1) + 'm', 600, 540);
+            c.toBlob(resolve, 'image/png');
+          };
+          const img = new Image();
+          img.onload = () => { g.drawImage(img, 0, 0, 1200, 630); finish(); };
+          img.onerror = () => {
+            const grad = g.createLinearGradient(0, 0, 0, 630);
+            grad.addColorStop(0, '#0c4a6e'); grad.addColorStop(1, '#38bdf8');
+            g.fillStyle = grad; g.fillRect(0, 0, 1200, 630);
+            g.font = '160px sans-serif'; g.textAlign = 'center';
+            g.fillText('🐧', 600, 300);
+            finish();
+          };
+          img.src = 'og.jpg';
+        });
+      }
+
+      shareXBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        const text = `ペンギンスキージャンプ（オリンピック版）で ${currentDistance.toFixed(1)}m 飛んだ！（BEST: ${bestDistance.toFixed(1)}m） #ペンギンジャンプ`;
-        const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+        const text = `FLY PENで ${currentDistance.toFixed(1)}m 飛んだ！（BEST: ${bestDistance.toFixed(1)}m） #FLYPEN`;
+        const gameUrl = 'https://joyt7094-star.github.io/penguin-ski-jump/';
+        try {
+          const blob = await makeResultCard();
+          const file = new File([blob], 'penguin-ski-jump-result.png', { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], text: text + '\n' + gameUrl });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(gameUrl)}`;
         window.open(url, '_blank', 'noopener,noreferrer');
+      });
+
+      startBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sound.init();
+        resetGame();
+      });
+
+      backTitleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        resetGame(true);
       });
 
       muteBtn.addEventListener('click', (e) => {
@@ -1434,7 +1540,7 @@
       window.onload = function () {
         resize();
         initWeather();
-        resetGame();
+        resetGame(true);
         requestAnimationFrame(loop);
       };
     })();
