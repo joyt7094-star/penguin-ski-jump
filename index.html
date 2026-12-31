@@ -210,7 +210,7 @@
     </div>
   </div>
 
-  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.10</div>
+  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.11</div>
 
   <script>
     (function () {
@@ -220,10 +220,10 @@
       // 定数・ワールド設定（オリンピック級インフレ設計）
       // ==========================================
       const STORAGE_KEY = 'penguin_ski_jump_olympic_best_v1';
-      const RAMP_LENGTH = 560;        // 助走路の水平距離（50度の急斜面）
-      const RAMP_START_Y = 696;       // 助走スタート高さ（50度斜面の頂上）
+      const RAMP_LENGTH = 1120;        // 助走路の水平距離（50度の急斜面）
+      const RAMP_START_Y = 1271;       // 助走スタート高さ（50度斜面の頂上）
       const RAMP_END_Y = 120;         // ジャンプ台先端高さ
-      const SLOPE_START_X = 640;      // ランディングバーン開始位置（助走路の先）
+      const SLOPE_START_X = 1200;      // ランディングバーン開始位置（助走路の先）
       const SLOPE_DROP = 0.24;        // ランディングバーン傾斜（元の角度）
       const PIXELS_PER_METER = 9.5;   // 500m〜1500m+が狙えるスケール
       const GRAVITY = 560;            // 爽快に滞空する軽めの重力
@@ -403,7 +403,7 @@
       const penguin = {
         x: 0,
         y: RAMP_START_Y,
-        vx: 130,
+        vx: 390,
         vy: 0,
         angle: 0,
         flapTimer: 0,
@@ -524,7 +524,7 @@
 
         penguin.x = 0;
         penguin.y = getRampY(0);
-        penguin.vx = 130;
+        penguin.vx = 390;
         penguin.vy = 0;
         penguin.angle = 0.87; // 50度斜面に沿う向き
         penguin.flapTimer = 0;
@@ -799,7 +799,7 @@
         if (state === 'title') {
           return;
         } else if (state === 'runup') {
-          penguin.vx = Math.min(penguin.vx + 55 * dt, 245);
+          penguin.vx = Math.min(penguin.vx + 165 * dt, 735);
           penguin.x += penguin.vx * dt;
           penguin.y = getRampY(penguin.x);
           const nextY = getRampY(penguin.x + 8);
