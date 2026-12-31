@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ペンギン・スキージャンプ オリンピック版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0c4a6e;
+      font-family: 'Zen Maru Gothic', 'Fredoka', sans-serif;
+      touch-action: manipulation;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .font-num {
+      font-family: 'Fredoka', 'Zen Maru Gothic', sans-serif;
+    }
+    .tv-panel {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(12, 74, 110, 0.82));
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(125, 211, 252, 0.45);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .glass-result {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2px solid rgba(255, 255, 255, 0.98);
+      box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
+    }
+    .btn-bubble {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+    }
+    .btn-bubble:active {
+      transform: translateY(3px) scale(0.97);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.82); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    @keyframes pulseBadge {
+      0%, 100% { transform: scale(1) rotate(-3deg); }
+      50% { transform: scale(1.08) rotate(2deg); }
+    }
+    .animate-best {
+      animation: pulseBadge 1.1s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+  <!-- ゲームメインキャンバス -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 右上ミュートボタン -->
+  <button id="muteBtn" aria-label="サウンド切り替え"
+    class="fixed top-4 right-4 z-30 flex items-center justify-center w-12 h-12 rounded-full bg-slate-900/75 hover:bg-slate-800 text-sky-200 shadow-lg border border-sky-300/50 btn-bubble cursor-pointer">
+    <svg id="iconSoundOn" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+    </svg>
+    <svg id="iconSoundOff" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+      <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6" />
+    </svg>
+  </button>
+
+  <!-- 左上 TV中継風 HUD（距離 / 高度 / 速度 / BEST） -->
+  <div class="fixed top-4 left-4 z-20 flex flex-col gap-2 pointer-events-none">
+    <div class="tv-panel rounded-2xl px-4 py-2 text-white">
+      <div class="flex items-center gap-2 mb-0.5">
+        <span class="inline-block w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+        <span class="text-[10px] font-black tracking-widest text-sky-300 uppercase">LIVE · OLYMPIC SKI JUMP</span>
+      </div>
+      <div class="flex items-baseline gap-1.5">
+        <span class="text-xs font-bold text-amber-300 tracking-wider">DIST</span>
+        <span id="hudDistance" class="font-num text-3xl sm:text-4xl font-bold leading-none text-white">0.0</span>
+        <span class="font-num text-sm font-bold text-sky-300">m</span>
+      </div>
+      <div class="flex items-center gap-4 mt-1.5 pt-1.5 border-t border-white/15 text-[11px] font-bold">
+        <div class="flex items-baseline gap-1">
+          <span class="text-sky-300">ALT</span>
+          <span id="hudAlt" class="font-num text-sm text-white">0</span>
+          <span class="text-sky-200/80">m</span>
+        </div>
+        <div class="flex items-baseline gap-1">
+          <span class="text-sky-300">SPD</span>
+          <span id="hudSpeed" class="font-num text-sm text-white">0</span>
+          <span class="text-sky-200/80">km/h</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="px-3 py-1 rounded-xl bg-slate-900/75 text-white text-xs font-bold flex items-center gap-1.5 w-fit border border-amber-300/40 backdrop-blur-sm">
+      <span class="text-amber-300">★ BEST</span>
+      <span id="hudBest" class="font-num text-sm">0.0</span>
+      <span class="font-num text-[11px] opacity-80">m</span>
+    </div>
+  </div>
+
+  <!-- 右側コンボ表示（飛行中のみ） -->
+  <div id="comboBadge" class="fixed top-20 right-4 z-20 hidden pointer-events-none text-right">
+    <div class="px-4 py-1.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-900 shadow-xl border-2 border-white">
+      <span class="font-num text-2xl sm:text-3xl font-bold leading-none" id="comboCount">x2</span>
+      <span class="text-[11px] font-black block -mt-0.5 tracking-wider">COMBO BOOST</span>
+    </div>
+  </div>
+
+  <!-- 下部操作ガイド -->
+  <div id="actionHint" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-opacity duration-200">
+    <div class="px-5 py-2.5 rounded-full bg-slate-900/75 text-white text-sm sm:text-base font-bold backdrop-blur-sm border border-amber-300/60 shadow-xl whitespace-nowrap">
+      光るラインで タップ / スペースキー！
+    </div>
+  </div>
+
+  <!-- 終了画面オーバーレイ（目標ラインなし・今回の飛距離＋BEST＋X投稿＋即リトライ） -->
+  <div id="resultOverlay" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[3px]">
+    <div class="glass-result rounded-3xl p-6 sm:p-8 w-full max-w-sm text-center animate-pop relative overflow-hidden">
+      <!-- NEW BEST バッジ -->
+      <div id="newBestBadge" class="hidden absolute top-3 right-3 px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-white text-xs font-black shadow-md animate-best">
+        NEW BEST!
+      </div>
+
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-[11px] font-black tracking-widest uppercase mb-2">
+        <span>OLYMPIC RESULT</span>
+      </div>
+
+      <p class="text-xs font-black tracking-widest text-slate-500 uppercase">今回の飛距離</p>
+      <div class="flex items-baseline justify-center gap-1.5 my-2">
+        <span id="resultDistance" class="font-num text-6xl sm:text-7xl font-bold text-slate-900 tracking-tight leading-none">0.0</span>
+        <span class="font-num text-2xl font-bold text-sky-600">m</span>
+      </div>
+
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 text-amber-900 text-sm font-bold mb-6 border border-amber-300/70">
+        <span class="text-amber-500">★ BEST</span>
+        <span id="resultBest" class="font-num text-base font-bold">0.0</span>
+        <span class="font-num text-xs">m</span>
+      </div>
+
+      <!-- ボタン群 -->
+      <div class="flex flex-col gap-3">
+        <button id="retryBtn"
+          class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 hover:from-sky-300 hover:to-sky-500 text-white font-black text-lg shadow-[0_6px_0_#0369a1] btn-bubble cursor-pointer">
+          もう一度飛ぶ
+        </button>
+
+        <button id="shareXBtn"
+          class="w-full py-3 px-6 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-base shadow-[0_5px_0_#020617] flex items-center justify-center gap-2 btn-bubble cursor-pointer">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+          </svg>
+          <span>Xに投稿</span>
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-500 font-bold mt-4">スペースキー / 画面タップでも即リトライ</p>
+    </div>
+  </div>
+
+  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.0</div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 定数・ワールド設定（オリンピック級インフレ設計）
+      // ==========================================
+      const STORAGE_KEY = 'penguin_ski_jump_olympic_best_v1';
+      const RAMP_LENGTH = 580;        // タワー助走路の長さ
+      const RAMP_START_Y = 340;       // 助走スタート高さ
+      const RAMP_END_Y = 120;         // ジャンプ台先端高さ
+      const SLOPE_START_X = 660;      // ランディングバーン開始位置
+      const SLOPE_DROP = 0.24;        // 急勾配のランディングバーン傾斜
+      const PIXELS_PER_METER = 9.5;   // 500m〜1500m+が狙えるスケール
+      const GRAVITY = 560;            // 爽快に滞空する軽めの重力
+
+      // ==========================================
+      // Web Audio API 合成効果音エンジン
+      // ==========================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+        toggleMute() {
+          this.muted = !this.muted;
+          return this.muted;
+        }
+        playTone(freq, type, duration, gainVal = 0.14, slideTo = null, delay = 0) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+        playJump(isPerfect) {
+          if (isPerfect) {
+            this.playTone(523.25, 'triangle', 0.18, 0.2, 783.99, 0);
+            this.playTone(659.25, 'sine', 0.25, 0.18, 1046.5, 0.05);
+            this.playTone(1046.5, 'sine', 0.34, 0.15, 1396.9, 0.1);
+          } else {
+            this.playTone(290, 'triangle', 0.18, 0.16, 560, 0);
+          }
+        }
+        playRing(combo) {
+          const semitone = Math.min(combo - 1, 14);
+          const baseFreq = 440 * Math.pow(2, semitone / 12);
+          this.playTone(baseFreq, 'sine', 0.2, 0.17, baseFreq * 1.5, 0);
+          this.playTone(baseFreq * 1.25, 'triangle', 0.22, 0.12, baseFreq * 2, 0.05);
+        }
+        playLand(quality) {
+          if (quality === 'perfect') {
+            this.playTone(392, 'triangle', 0.18, 0.18, 587.33, 0);
+            this.playTone(587.33, 'sine', 0.28, 0.16, 783.99, 0.07);
+          } else if (quality === 'good') {
+            this.playTone(220, 'triangle', 0.15, 0.15, 330, 0);
+          } else {
+            this.playTone(180, 'sawtooth', 0.24, 0.15, 65, 0);
+            this.playTone(115, 'square', 0.2, 0.11, 46, 0.08);
+          }
+        }
+        playNewBest() {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          notes.forEach((n, i) => {
+            this.playTone(n, 'triangle', 0.26, 0.16, n * 1.02, i * 0.08);
+          });
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // ==========================================
+      // DOM 要素参照
+      // ==========================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const hudDistance = document.getElementById('hudDistance');
+      const hudAlt = document.getElementById('hudAlt');
+      const hudSpeed = document.getElementById('hudSpeed');
+      const hudBest = document.getElementById('hudBest');
+      const comboBadge = document.getElementById('comboBadge');
+      const comboCount = document.getElementById('comboCount');
+      const actionHint = document.getElementById('actionHint');
+      const resultOverlay = document.getElementById('resultOverlay');
+      const resultDistance = document.getElementById('resultDistance');
+      const resultBest = document.getElementById('resultBest');
+      const newBestBadge = document.getElementById('newBestBadge');
+      const retryBtn = document.getElementById('retryBtn');
+      const shareXBtn = document.getElementById('shareXBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const iconSoundOn = document.getElementById('iconSoundOn');
+      const iconSoundOff = document.getElementById('iconSoundOff');
+
+      // ==========================================
+      // localStorage 自己ベスト保存
+      // ==========================================
+      function loadBest() {
+        try {
+          const val = parseFloat(localStorage.getItem(STORAGE_KEY));
+          return Number.isFinite(val) && val > 0 ? val : 0;
+        } catch (e) {
+          return 0;
+        }
+      }
+      function saveBest(val) {
+        try {
+          localStorage.setItem(STORAGE_KEY, val.toFixed(1));
+        } catch (e) {
+          // ストレージ無効環境でも継続
+        }
+      }
+
+      // ==========================================
+      // 地形関数：助走台 & 急勾配ランディングバーン
+      // ==========================================
+      function getRampY(x) {
+        const t = Math.max(0, Math.min(1, x / RAMP_LENGTH));
+        const base = (RAMP_START_Y - RAMP_END_Y) * Math.pow(1 - t, 1.65) + RAMP_END_Y;
+        const kick = Math.sin(Math.max(0, (t - 0.84) / 0.16) * (Math.PI / 2)) * 20;
+        return base + kick;
+      }
+
+      function getSlopeY(x) {
+        if (x < SLOPE_START_X) return 0;
+        const dx = x - SLOPE_START_X;
+        // オリンピック競技場らしい急勾配から徐々にアウトランへ緩む斜面
+        return -SLOPE_DROP * dx * (1 - Math.min(0.42, dx / 22000));
+      }
+
+      function getSlopeAngle(x) {
+        const y1 = getSlopeY(x);
+        const y2 = getSlopeY(x + 12);
+        return -Math.atan2(y2 - y1, 12);
+      }
+
+      // ==========================================
+      // ゲーム状態
+      // ==========================================
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let state = 'runup'; // 'runup' | 'air' | 'slide' | 'crash' | 'result'
+      let bestDistance = loadBest();
+      let currentDistance = 0;
+      let resultReadyTime = 0;
+
+      const penguin = {
+        x: 0,
+        y: RAMP_START_Y,
+        vx: 360,
+        vy: 0,
+        angle: 0,
+        flapTimer: 0,
+        landActionDone: false,
+        crashTimer: 0
+      };
+
+      const camera = { x: 0, y: 0, shake: 0, zoom: 1 };
+      let flashAlpha = 0;
+      let speedLinesAlpha = 0;
+      let hitStopTimer = 0;
+      let combo = 0;
+      let rings = [];
+      let particles = [];
+      let snowFlakes = [];
+      let confetti = [];
+      let popups = [];
+      let trail = [];
+      let lastTime = 0;
+
+      // 雪とスタジアムの紙吹雪を初期化
+      function initWeather() {
+        snowFlakes = [];
+        for (let i = 0; i < 65; i++) {
+          snowFlakes.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: 1.5 + Math.random() * 2.5,
+            speedY: 28 + Math.random() * 55,
+            drift: (Math.random() - 0.5) * 35
+          });
+        }
+        confetti = [];
+      }
+
+      function spawnConfettiBurst(x, y, count) {
+        const colors = ['#facc15', '#38bdf8', '#f43f5e', '#4ade80', '#ffffff', '#a78bfa'];
+        for (let i = 0; i < count; i++) {
+          confetti.push({
+            x,
+            y,
+            vx: (Math.random() - 0.5) * 500,
+            vy: 150 + Math.random() * 340,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            w: 6 + Math.random() * 5,
+            h: 3 + Math.random() * 4,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 12,
+            life: 2.2
+          });
+        }
+      }
+
+      function spawnRingAhead(fromX, baseY) {
+        const nextX = fromX + 490 + Math.random() * 230;
+        const slopeHere = getSlopeY(nextX);
+        const nextY = Math.max(slopeHere + 150, Math.min(slopeHere + 720, baseY + (Math.random() - 0.34) * 180));
+        rings.push({
+          x: nextX,
+          y: nextY,
+          radius: 70,
+          hit: false,
+          missed: false,
+          pulse: Math.random() * Math.PI * 2
+        });
+      }
+
+      function addPopup(text, worldX, worldY, color = '#ffffff', size = 30) {
+        popups.push({
+          text,
+          x: worldX,
+          y: worldY,
+          vy: 82,
+          life: 1,
+          decay: 1.3,
+          color,
+          size
+        });
+      }
+
+      function spawnParticles(x, y, count, options = {}) {
+        const {
+          color = '#ffffff',
+          speedMin = 40,
+          speedMax = 240,
+          sizeMin = 3,
+          sizeMax = 8,
+          angleMin = 0,
+          angleMax = Math.PI * 2,
+          life = 0.65,
+          gravity = 240
+        } = options;
+        for (let i = 0; i < count; i++) {
+          const ang = angleMin + Math.random() * (angleMax - angleMin);
+          const spd = speedMin + Math.random() * (speedMax - speedMin);
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: sizeMin + Math.random() * (sizeMax - sizeMin),
+            color,
+            life,
+            maxLife: life,
+            gravity
+          });
+        }
+      }
+
+      // 即時リトライ（1秒以内）
+      function resetGame() {
+        state = 'runup';
+        currentDistance = 0;
+        combo = 0;
+        flashAlpha = 0;
+        speedLinesAlpha = 0;
+        hitStopTimer = 0;
+
+        penguin.x = 0;
+        penguin.y = getRampY(0);
+        penguin.vx = 360;
+        penguin.vy = 0;
+        penguin.angle = -0.35;
+        penguin.flapTimer = 0;
+        penguin.landActionDone = false;
+        penguin.crashTimer = 0;
+
+        camera.x = -120;
+        camera.y = 140;
+        camera.shake = 0;
+        camera.zoom = 1;
+
+        rings = [];
+        particles = [];
+        popups = [];
+        trail = [];
+        confetti = [];
+
+        spawnRingAhead(RAMP_LENGTH + 90, RAMP_END_Y + 170);
+        spawnRingAhead(RAMP_LENGTH + 590, RAMP_END_Y + 260);
+
+        hudDistance.textContent = '0.0';
+        hudAlt.textContent = Math.round(penguin.y);
+        hudSpeed.textContent = '0';
+        hudBest.textContent = bestDistance.toFixed(1);
+
+        comboBadge.classList.add('hidden');
+        resultOverlay.classList.add('hidden');
+        resultOverlay.classList.remove('flex');
+        newBestBadge.classList.add('hidden');
+        actionHint.style.opacity = '1';
+        actionHint.firstElementChild.textContent = '光るラインで タップ / スペースキー！';
+      }
+
+      function showResult() {
+        state = 'result';
+        resultReadyTime = performance.now();
+        currentDistance = Math.max(0, currentDistance);
+
+        if (currentDistance > bestDistance) {
+          bestDistance = currentDistance;
+          saveBest(bestDistance);
+          sound.playNewBest();
+          newBestBadge.classList.remove('hidden');
+          spawnConfettiBurst(penguin.x, penguin.y + 80, 65);
+        } else {
+          newBestBadge.classList.add('hidden');
+        }
+
+        hudBest.textContent = bestDistance.toFixed(1);
+        resultDistance.textContent = currentDistance.toFixed(1);
+        resultBest.textContent = bestDistance.toFixed(1);
+
+        comboBadge.classList.add('hidden');
+        actionHint.style.opacity = '0';
+        resultOverlay.classList.remove('hidden');
+        resultOverlay.classList.add('flex');
+      }
+
+      function toScreenX(wx) {
+        const anchor = Math.min(width * 0.25, 250);
+        return (wx - camera.x) * camera.zoom + anchor;
+      }
+      function toScreenY(wy) {
+        const baseY = height * 0.68;
+        return baseY - (wy - camera.y) * camera.zoom;
+      }
+
+      // ==========================================
+      // ワンボタン操作（全3フェーズ）
+      // ==========================================
+      function handleAction() {
+        sound.init();
+
+        if (state === 'result') {
+          if (performance.now() - resultReadyTime > 220) {
+            resetGame();
+          }
+          return;
+        }
+
+        // フェーズ1: 踏み切り（80〜120msのPERFECT窓）
+        if (state === 'runup') {
+          const distToEdge = RAMP_LENGTH - penguin.x;
+          const timeToEdge = distToEdge / Math.max(penguin.vx, 1);
+
+          if (Math.abs(timeToEdge) <= 0.115) {
+            penguin.x = Math.max(penguin.x, RAMP_LENGTH - 8);
+            penguin.y = getRampY(RAMP_LENGTH);
+            penguin.vx = 1160;
+            penguin.vy = 690;
+            hitStopTimer = 0.065;
+            flashAlpha = 0.85;
+            speedLinesAlpha = 1;
+            camera.shake = 20;
+            sound.playJump(true);
+            addPopup('PERFECT!! x3 BONUS', penguin.x, penguin.y + 95, '#facc15', 46);
+            addPopup('SUPER LAUNCH!', penguin.x, penguin.y + 42, '#ffffff', 28);
+            spawnConfettiBurst(penguin.x, penguin.y + 40, 35);
+            spawnParticles(penguin.x, penguin.y, 40, {
+              color: '#fde047',
+              speedMin: 140,
+              speedMax: 480,
+              sizeMin: 5,
+              sizeMax: 12,
+              gravity: 60,
+              life: 0.85
+            });
+            state = 'air';
+          } else if (distToEdge < 185) {
+            penguin.vx = 870;
+            penguin.vy = 510;
+            speedLinesAlpha = 0.65;
+            camera.shake = 10;
+            sound.playJump(false);
+            addPopup('GOOD JUMP!', penguin.x, penguin.y + 70, '#e0f2fe', 36);
+            spawnParticles(penguin.x, penguin.y, 22, { color: '#ffffff', speedMax: 280 });
+            state = 'air';
+          } else {
+            penguin.vx = 700;
+            penguin.vy = 380;
+            sound.playJump(false);
+            addPopup('EARLY', penguin.x, penguin.y + 55, '#cbd5e1', 28);
+            state = 'air';
+          }
+          actionHint.firstElementChild.textContent = 'リングが近づいたら タップ / スペース！';
+          return;
+        }
+
+        // フェーズ2 & 3: 空中ブースト / 着地スライディング
+        if (state === 'air') {
+          let hitRing = null;
+          let bestDist = Infinity;
+          for (const r of rings) {
+            if (r.hit || r.missed) continue;
+            const dist = Math.hypot(r.x - penguin.x, r.y - penguin.y);
+            if (dist < r.radius + 150 && dist < bestDist) {
+              bestDist = dist;
+              hitRing = r;
+            }
+          }
+
+          if (hitRing) {
+            hitRing.hit = true;
+            combo++;
+            const isPerfectRing = bestDist < hitRing.radius + 58;
+            const bonusBoost = 1 + Math.min(combo * 0.18, 1.45);
+            const perfectMult = isPerfectRing ? 1.28 : 1;
+
+            penguin.vx = Math.min(penguin.vx + 185 * bonusBoost * perfectMult, 2100);
+            penguin.vy = Math.max(penguin.vy * 0.25 + 420 * perfectMult, 380);
+            penguin.flapTimer = 0.5;
+            speedLinesAlpha = 1;
+            camera.shake = isPerfectRing ? 14 : 9;
+            if (isPerfectRing) flashAlpha = Math.max(flashAlpha, 0.35);
+            sound.playRing(combo + (isPerfectRing ? 1 : 0));
+
+            comboCount.textContent = `x${combo}`;
+            comboBadge.classList.remove('hidden');
+
+            const bonusMeters = Math.round(70 * bonusBoost * perfectMult);
+            addPopup(
+              isPerfectRing ? `SUPER BOOST x${combo}!` : `BOOST x${combo}!`,
+              hitRing.x,
+              hitRing.y + 66,
+              isPerfectRing ? '#facc15' : '#fb923c',
+              isPerfectRing ? 42 : 34
+            );
+            addPopup(`+${bonusMeters}m!`, hitRing.x, hitRing.y + 20, '#7dd3fc', 26);
+
+            spawnParticles(hitRing.x, hitRing.y, 30, {
+              color: isPerfectRing ? '#fde047' : '#7dd3fc',
+              speedMin: 110,
+              speedMax: 390,
+              sizeMin: 4,
+              sizeMax: 10,
+              gravity: 40,
+              life: 0.8
+            });
+            return;
+          }
+
+          // 着地判定（ランディングバーンからの高さ）
+          const groundHere = getSlopeY(penguin.x);
+          const heightAboveSlope = penguin.y - groundHere;
+          if (heightAboveSlope < 240 && penguin.vy < 0 && !penguin.landActionDone) {
+            penguin.landActionDone = true;
+            if (heightAboveSlope <= 125) {
+              penguin.y = groundHere;
+              penguin.vy = 0;
+              penguin.vx = Math.max(penguin.vx * 1.48, 980);
+              state = 'slide';
+              flashAlpha = 0.55;
+              speedLinesAlpha = 1;
+              camera.shake = 12;
+              sound.playLand('perfect');
+              addPopup('ULTRA TELEMARK SLIDE!!', penguin.x, groundHere + 90, '#facc15', 40);
+              spawnConfettiBurst(penguin.x, groundHere + 30, 30);
+              spawnParticles(penguin.x, groundHere + 4, 34, {
+                color: '#ffffff',
+                angleMin: Math.PI * 0.08,
+                angleMax: Math.PI * 0.92,
+                speedMin: 120,
+                speedMax: 380
+              });
+            } else {
+              penguin.y = groundHere;
+              penguin.vy = 0;
+              penguin.vx = Math.max(penguin.vx * 1.15, 620);
+              state = 'slide';
+              sound.playLand('good');
+              addPopup('GOOD SLIDE!', penguin.x, groundHere + 75, '#bae6fd', 32);
+              spawnParticles(penguin.x, groundHere + 4, 18, { color: '#ffffff', speedMax: 240 });
+            }
+            actionHint.style.opacity = '0';
+            return;
+          }
+
+          // 空中微調整の羽ばたき
+          penguin.flapTimer = 0.25;
+          penguin.vy += 75;
+          spawnParticles(penguin.x - 10, penguin.y, 8, { color: '#ffffff', speedMax: 130 });
+        }
+      }
+
+      // ==========================================
+      // 更新ループ
+      // ==========================================
+      function update(dt) {
+        if (hitStopTimer > 0) {
+          hitStopTimer -= dt;
+          camera.shake = Math.max(0, camera.shake - dt * 15);
+          return;
+        }
+
+        flashAlpha = Math.max(0, flashAlpha - dt * 2.1);
+        speedLinesAlpha = Math.max(0, speedLinesAlpha - dt * 1.25);
+        camera.shake = Math.max(0, camera.shake - dt * 28);
+
+        // 雪のアニメーション
+        for (const s of snowFlakes) {
+          s.y += s.speedY * dt;
+          s.x += (s.drift - Math.min(penguin.vx * 0.08, 120)) * dt;
+          if (s.y > height + 10) {
+            s.y = -10;
+            s.x = Math.random() * width;
+          }
+          if (s.x < -10) s.x = width + 10;
+          if (s.x > width + 10) s.x = -10;
+        }
+
+        // 紙吹雪
+        for (let i = confetti.length - 1; i >= 0; i--) {
+          const cf = confetti[i];
+          cf.vy -= 300 * dt;
+          cf.x += cf.vx * dt;
+          cf.y += cf.vy * dt;
+          cf.rot += cf.vRot * dt;
+          cf.life -= dt;
+          if (cf.life <= 0) confetti.splice(i, 1);
+        }
+
+        if (state === 'runup') {
+          penguin.vx = Math.min(penguin.vx + 290 * dt, 690);
+          penguin.x += penguin.vx * dt;
+          penguin.y = getRampY(penguin.x);
+          const nextY = getRampY(penguin.x + 8);
+          penguin.angle = -Math.atan2(nextY - penguin.y, 8);
+
+          if (Math.random() < 0.75) {
+            spawnParticles(penguin.x - 14, penguin.y - 4, 1, {
+              color: '#ffffff',
+              angleMin: Math.PI * 0.75,
+              angleMax: Math.PI * 1.15,
+              speedMin: 30,
+              speedMax: 100,
+              sizeMin: 3,
+              sizeMax: 6,
+              life: 0.45
+            });
+          }
+
+          if (penguin.x >= RAMP_LENGTH) {
+            penguin.vx = 650;
+            penguin.vy = 340;
+            sound.playJump(false);
+            addPopup('AUTO JUMP', penguin.x, penguin.y + 45, '#e2e8f0', 24);
+            state = 'air';
+            actionHint.firstElementChild.textContent = 'リングが近づいたら タップ / スペース！';
+          }
+        } else if (state === 'air') {
+          penguin.vy -= GRAVITY * dt;
+          penguin.vx *= Math.pow(0.9965, dt * 60);
+          penguin.x += penguin.vx * dt;
+          penguin.y += penguin.vy * dt;
+          // ペンギンの美しいV字前傾グライド角度
+          penguin.angle = Math.max(-0.5, Math.min(0.55, -Math.atan2(penguin.vy, penguin.vx) * 0.75));
+          penguin.flapTimer = Math.max(0, penguin.flapTimer - dt);
+
+          currentDistance = Math.max(currentDistance, (penguin.x - RAMP_LENGTH) / PIXELS_PER_METER);
+
+          trail.push({ x: penguin.x, y: penguin.y, life: 0.78 });
+          if (trail.length > 56) trail.shift();
+
+          const groundHere = getSlopeY(penguin.x);
+          const heightAboveSlope = penguin.y - groundHere;
+
+          if (heightAboveSlope < 240 && penguin.vy < 0 && !penguin.landActionDone) {
+            actionHint.firstElementChild.textContent = '今だ！ タップ / スペースで腹ばい滑走！';
+            actionHint.style.opacity = '1';
+          }
+
+          const lastRing = rings[rings.length - 1];
+          if (!lastRing || lastRing.x < penguin.x + width * 1.8) {
+            spawnRingAhead(lastRing ? lastRing.x : penguin.x + 260, penguin.y + 60);
+          }
+
+          for (const r of rings) {
+            r.pulse += dt * 4.5;
+            if (!r.hit && !r.missed && r.x < penguin.x - 160) {
+              r.missed = true;
+              if (combo > 0) {
+                combo = 0;
+                comboBadge.classList.add('hidden');
+              }
+            }
+          }
+
+          if (penguin.y <= groundHere) {
+            penguin.y = groundHere;
+            if (!penguin.landActionDone && penguin.vy < -430) {
+              state = 'crash';
+              penguin.vx *= 0.28;
+              penguin.vy = 0;
+              penguin.angle = 1.4;
+              penguin.crashTimer = 0.7;
+              camera.shake = 16;
+              sound.playLand('crash');
+              addPopup('CRASH!', penguin.x, groundHere + 80, '#f87171', 42);
+              spawnParticles(penguin.x, groundHere + 8, 30, {
+                color: '#ffffff',
+                angleMin: Math.PI * 0.1,
+                angleMax: Math.PI * 0.9,
+                speedMin: 90,
+                speedMax: 320
+              });
+            } else {
+              state = 'slide';
+              penguin.vy = 0;
+              penguin.vx = Math.max(penguin.vx, 460);
+              sound.playLand('good');
+            }
+            actionHint.style.opacity = '0';
+          }
+        } else if (state === 'slide') {
+          // 急勾配ランディングバーンに沿って爽快に超長滑走
+          penguin.vx -= (66 + penguin.vx * 0.19) * dt;
+          penguin.x += Math.max(0, penguin.vx) * dt;
+          penguin.y = getSlopeY(penguin.x);
+          penguin.angle = getSlopeAngle(penguin.x);
+
+          currentDistance = Math.max(currentDistance, (penguin.x - RAMP_LENGTH) / PIXELS_PER_METER);
+
+          if (penguin.vx > 25 && Math.random() < 0.92) {
+            spawnParticles(penguin.x - 16, penguin.y + 4, 3, {
+              color: '#ffffff',
+              angleMin: Math.PI * 0.62,
+              angleMax: Math.PI * 1.18,
+              speedMin: 55,
+              speedMax: 185,
+              sizeMin: 3,
+              sizeMax: 8,
+              life: 0.48
+            });
+          }
+
+          if (penguin.vx <= 10) {
+            penguin.vx = 0;
+            showResult();
+          }
+        } else if (state === 'crash') {
+          penguin.vx = Math.max(0, penguin.vx - 260 * dt);
+          penguin.x += penguin.vx * dt;
+          penguin.y = getSlopeY(penguin.x);
+          penguin.crashTimer -= dt;
+          currentDistance = Math.max(currentDistance, (penguin.x - RAMP_LENGTH) / PIXELS_PER_METER);
+          if (penguin.crashTimer <= 0) showResult();
+        }
+
+        // TV中継風 HUD リアルタイム更新
+        const groundAtPenguin = getSlopeY(penguin.x);
+        hudDistance.textContent = currentDistance.toFixed(1);
+        hudAlt.textContent = Math.max(0, Math.round((penguin.y - groundAtPenguin) / 4));
+        hudSpeed.textContent = Math.round(Math.hypot(penguin.vx, penguin.vy) * 0.2);
+
+        // カメラ追従 & 高高度ズームアウト
+        const heightAbove = Math.max(0, penguin.y - groundAtPenguin);
+        const targetCamX = penguin.x;
+        const targetCamY = penguin.y - 40;
+        const targetZoom = state === 'air'
+          ? Math.max(0.54, 1 - Math.max(0, heightAbove - 100) / 1350)
+          : (state === 'slide' ? 0.9 : 0.95);
+
+        camera.x += (targetCamX - camera.x) * Math.min(1, dt * 11);
+        camera.y += (targetCamY - camera.y) * Math.min(1, dt * 6);
+        camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 4.5);
+
+        for (let i = trail.length - 1; i >= 0; i--) {
+          trail[i].life -= dt * 1.4;
+          if (trail[i].life <= 0) trail.splice(i, 1);
+        }
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.vy -= p.gravity * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pop = popups[i];
+          pop.y += pop.vy * dt;
+          pop.life -= pop.decay * dt;
+          if (pop.life <= 0) popups.splice(i, 1);
+        }
+      }
+
+      // ==========================================
+      // 描画処理：オリンピック競技場
+      // ==========================================
+      function drawBackground() {
+        const altRatio = Math.max(0, Math.min(1, (penguin.y - getSlopeY(penguin.x) - 120) / 600));
+        const sky = ctx.createLinearGradient(0, 0, 0, height);
+        sky.addColorStop(0, altRatio > 0.25 ? '#020617' : '#0f172a');
+        sky.addColorStop(0.45, altRatio > 0.45 ? '#0c4a6e' : '#0369a1');
+        sky.addColorStop(1, '#bae6fd');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, width, height);
+
+        // スタジアム照明（ナイト競技場のフラッドライト）
+        ctx.save();
+        for (let i = 0; i < 4; i++) {
+          const lx = ((i * 420 - camera.x * 0.14) % (width + 420) + (width + 420)) % (width + 420) - 80;
+          const beam = ctx.createLinearGradient(lx, 0, lx + 120, height * 0.7);
+          beam.addColorStop(0, 'rgba(255, 251, 235, 0.22)');
+          beam.addColorStop(1, 'rgba(255, 251, 235, 0)');
+          ctx.fillStyle = beam;
+          ctx.beginPath();
+          ctx.moveTo(lx - 14, 0);
+          ctx.lineTo(lx + 14, 0);
+          ctx.lineTo(lx + 180, height * 0.75);
+          ctx.lineTo(lx - 60, height * 0.75);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 高高度で現れるオーロラ
+        ctx.save();
+        ctx.globalAlpha = 0.2 + altRatio * 0.5;
+        const aurora = ctx.createLinearGradient(0, height * 0.06, width, height * 0.34);
+        aurora.addColorStop(0, 'rgba(52, 211, 153, 0)');
+        aurora.addColorStop(0.35, 'rgba(52, 211, 153, 0.65)');
+        aurora.addColorStop(0.65, 'rgba(56, 189, 248, 0.7)');
+        aurora.addColorStop(1, 'rgba(167, 139, 250, 0)');
+        ctx.fillStyle = aurora;
+        ctx.beginPath();
+        ctx.moveTo(0, height * 0.24);
+        ctx.quadraticCurveTo(width * 0.35, height * 0.05, width * 0.7, height * 0.2);
+        ctx.lineTo(width, height * 0.11);
+        ctx.lineTo(width, height * 0.36);
+        ctx.lineTo(0, height * 0.38);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // 遠景の冬山シルエット
+        const mBaseY = height * 0.78;
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.32)';
+        ctx.beginPath();
+        ctx.moveTo(-100, height);
+        const step = 300;
+        const offset = -((camera.x * 0.1) % step);
+        for (let x = offset - step; x < width + step * 2; x += step) {
+          ctx.lineTo(x, mBaseY);
+          ctx.lineTo(x + step * 0.5, mBaseY - 190 - Math.sin(x * 0.008) * 45);
+          ctx.lineTo(x + step, mBaseY);
+        }
+        ctx.lineTo(width + 100, height);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawStadiumAndSlope() {
+        // 巨大スキージャンプタワー（助走路）
+        const rampStartScreenX = toScreenX(0);
+        const rampEndScreenX = toScreenX(RAMP_LENGTH);
+        if (rampEndScreenX > -160 && rampStartScreenX < width + 160) {
+          ctx.save();
+          // タワー支柱
+          ctx.fillStyle = '#334155';
+          for (let rx = 40; rx <= RAMP_LENGTH; rx += 110) {
+            const px = toScreenX(rx);
+            const py = toScreenY(getRampY(rx));
+            ctx.fillRect(px - 6 * camera.zoom, py, 12 * camera.zoom, height - py + 200);
+          }
+
+          // 助走台本体
+          ctx.beginPath();
+          ctx.moveTo(rampStartScreenX, toScreenY(getRampY(0)));
+          for (let rx = 0; rx <= RAMP_LENGTH; rx += 16) {
+            ctx.lineTo(toScreenX(rx), toScreenY(getRampY(rx)));
+          }
+          ctx.lineTo(rampEndScreenX, toScreenY(getRampY(RAMP_LENGTH)) + 26 * camera.zoom);
+          ctx.lineTo(rampStartScreenX, toScreenY(getRampY(0)) + 26 * camera.zoom);
+          ctx.closePath();
+          ctx.fillStyle = '#1e293b';
+          ctx.fill();
+
+          // 雪のトラック表面
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 7 * camera.zoom;
+          ctx.beginPath();
+          for (let rx = 0; rx <= RAMP_LENGTH; rx += 16) {
+            const sx = toScreenX(rx);
+            const sy = toScreenY(getRampY(rx));
+            if (rx === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.stroke();
+
+          // 先端のジャスト踏み切り発光ライン
+          const edgeY = toScreenY(getRampY(RAMP_LENGTH));
+          const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.018);
+          ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
+          ctx.lineWidth = 9;
+          ctx.beginPath();
+          ctx.moveTo(rampEndScreenX, edgeY - 26);
+          ctx.lineTo(rampEndScreenX, edgeY + 20);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
+        // 観客席（階段状スタンド＋応援シルエット＋カラフルなフラッグ）
+        const standStartWorld = Math.max(SLOPE_START_X - 100, camera.x - width * 1.4);
+        const standEndWorld = camera.x + width * 1.8;
+        ctx.save();
+        for (let wx = Math.floor(standStartWorld / 160) * 160; wx < standEndWorld; wx += 160) {
+          const sx = toScreenX(wx);
+          const sy = toScreenY(getSlopeY(wx)) - 12 * camera.zoom;
+          // スタンドの壁面
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.fillRect(sx, sy - 58 * camera.zoom, 152 * camera.zoom, 62 * camera.zoom);
+
+          // 観客シルエット
+          for (let c = 0; c < 6; c++) {
+            const cx = sx + (14 + c * 24) * camera.zoom;
+            const bounce = Math.abs(Math.sin(performance.now() * 0.006 + wx + c)) * (state === 'air' ? 5 : 2);
+            ctx.fillStyle = c % 2 === 0 ? '#334155' : '#475569';
+            ctx.beginPath();
+            ctx.arc(cx, sy - (20 + bounce) * camera.zoom, 6 * camera.zoom, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillRect(cx - 5 * camera.zoom, sy - (15 + bounce) * camera.zoom, 10 * camera.zoom, 14 * camera.zoom);
+          }
+
+          // カラフルなフラッグ
+          const flagColors = ['#38bdf8', '#facc15', '#f43f5e', '#4ade80'];
+          ctx.fillStyle = flagColors[Math.abs(Math.floor(wx / 160)) % flagColors.length];
+          ctx.fillRect(sx + 6 * camera.zoom, sy - 76 * camera.zoom, 24 * camera.zoom, 14 * camera.zoom);
+        }
+        ctx.restore();
+
+        // 急勾配ランディングバーン（斜面）
+        const startX = Math.max(-300, camera.x - width * 1.6 / Math.max(0.4, camera.zoom));
+        const endX = camera.x + width * 1.9 / Math.max(0.4, camera.zoom);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(toScreenX(startX), toScreenY(getSlopeY(startX)));
+        for (let wx = startX; wx <= endX; wx += 60) {
+          ctx.lineTo(toScreenX(wx), toScreenY(getSlopeY(wx)));
+        }
+        ctx.lineTo(toScreenX(endX), height + 300);
+        ctx.lineTo(toScreenX(startX), height + 300);
+        ctx.closePath();
+
+        const slopeGrad = ctx.createLinearGradient(0, height * 0.4, 0, height);
+        slopeGrad.addColorStop(0, '#f8fafc');
+        slopeGrad.addColorStop(0.45, '#e0f2fe');
+        slopeGrad.addColorStop(1, '#93c5fd');
+        ctx.fillStyle = slopeGrad;
+        ctx.fill();
+
+        // 斜面の距離マーカー（100m, K-POINT, HS, 500m, 1000m+）
+        const markers = [
+          { m: 100, label: '100m', color: '#38bdf8' },
+          { m: 250, label: 'K-POINT', color: '#ef4444' },
+          { m: 400, label: 'HS', color: '#22c55e' },
+          { m: 500, label: '500m', color: '#f59e0b' },
+          { m: 750, label: '750m', color: '#a855f7' },
+          { m: 1000, label: '1000m', color: '#facc15' },
+          { m: 1250, label: '1250m', color: '#f43f5e' },
+          { m: 1500, label: '1500m', color: '#ffffff' }
+        ];
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 15px "Fredoka", "Zen Maru Gothic", sans-serif';
+        for (const mk of markers) {
+          const mx = RAMP_LENGTH + mk.m * PIXELS_PER_METER;
+          const sx = toScreenX(mx);
+          if (sx < -100 || sx > width + 100) continue;
+          const sy = toScreenY(getSlopeY(mx));
+          ctx.fillStyle = mk.color;
+          ctx.fillRect(sx - 3, sy, 6, 44 * camera.zoom + 12);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(mk.label, sx, sy + 64 * camera.zoom + 10);
+        }
+        ctx.restore();
+
+        // 着地直前の発光ガイド & 「TAP! SLIDE」
+        const gHere = getSlopeY(penguin.x);
+        if (state === 'air' && penguin.y - gHere < 240 && penguin.vy < 0 && !penguin.landActionDone) {
+          const px = toScreenX(penguin.x);
+          const gy = toScreenY(gHere);
+          const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.026);
+          ctx.save();
+          ctx.fillStyle = `rgba(250, 204, 21, ${0.38 * pulse})`;
+          ctx.beginPath();
+          ctx.ellipse(px + 18, gy + 2, 82 * camera.zoom + 24, 15, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = `rgba(250, 204, 21, ${0.95 * pulse})`;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+
+          ctx.font = '900 24px "Fredoka", "Zen Maru Gothic", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.strokeText('TAP! SLIDE', px + 18, gy - 26 - pulse * 6);
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('TAP! SLIDE', px + 18, gy - 26 - pulse * 6);
+          ctx.restore();
+        }
+      }
+
+      function drawRings() {
+        for (const r of rings) {
+          if (r.hit) continue;
+          const sx = toScreenX(r.x);
+          const sy = toScreenY(r.y);
+          if (sx < -160 || sx > width + 160) continue;
+
+          const scale = camera.zoom * (1 + Math.sin(r.pulse) * 0.06);
+          const dist = Math.hypot(r.x - penguin.x, r.y - penguin.y);
+          const isApproaching = state === 'air' && !r.missed && dist < 460 && r.x > penguin.x - 100;
+
+          ctx.save();
+          ctx.translate(sx, sy);
+
+          // 近づくと縮むタイミングリング & 「TAP! BOOST!」
+          if (isApproaching) {
+            const norm = Math.max(0, Math.min(1, (dist - r.radius) / 380));
+            const targetRadius = (r.radius + norm * 96) * camera.zoom;
+            const inSweetSpot = dist < r.radius + 150;
+            const pulse = 0.7 + 0.3 * Math.sin(performance.now() * 0.03);
+
+            ctx.strokeStyle = inSweetSpot
+              ? `rgba(250, 204, 21, ${0.95 * pulse})`
+              : 'rgba(255, 255, 255, 0.75)';
+            ctx.lineWidth = inSweetSpot ? 6 : 3;
+            ctx.setLineDash([12, 8]);
+            ctx.beginPath();
+            ctx.arc(0, 0, targetRadius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            if (inSweetSpot) {
+              ctx.font = '900 25px "Fredoka", "Zen Maru Gothic", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.lineWidth = 6;
+              ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+              ctx.strokeText('TAP! BOOST!', 0, -r.radius * scale - 24 - pulse * 6);
+              ctx.fillStyle = '#fde047';
+              ctx.fillText('TAP! BOOST!', 0, -r.radius * scale - 24 - pulse * 6);
+            }
+          }
+
+          ctx.scale(0.55 * scale, scale);
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.5)';
+          ctx.lineWidth = 18;
+          ctx.beginPath();
+          ctx.arc(0, 0, r.radius, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 9;
+          ctx.beginPath();
+          ctx.arc(0, 0, r.radius, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, r.radius - 4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawPenguin() {
+        const px = toScreenX(penguin.x);
+        const py = toScreenY(penguin.y) - 16 * camera.zoom;
+
+        // キラキラ軌跡リボン
+        if (trail.length > 1) {
+          ctx.save();
+          for (let i = 1; i < trail.length; i++) {
+            const p0 = trail[i - 1];
+            const p1 = trail[i];
+            ctx.strokeStyle = combo >= 2
+              ? `rgba(253, 224, 71, ${p1.life * 0.85})`
+              : `rgba(255, 255, 255, ${p1.life * 0.85})`;
+            ctx.lineWidth = Math.max(1, p1.life * 14 * camera.zoom);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(toScreenX(p0.x), toScreenY(p0.y) - 16 * camera.zoom);
+            ctx.lineTo(toScreenX(p1.x), toScreenY(p1.y) - 16 * camera.zoom);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(camera.zoom, camera.zoom);
+        ctx.rotate(penguin.angle);
+
+        // スキー板（V字スタイルで大きく描く）
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-36, 13);
+        ctx.lineTo(36, 8);
+        ctx.stroke();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-32, 16);
+        ctx.lineTo(38, 12);
+        ctx.stroke();
+
+        // なびく赤いマフラー
+        const scarfWave = Math.sin(performance.now() * 0.025) * 6;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(4, -2);
+        ctx.quadraticCurveTo(-18, -6 + scarfWave, -35, -2 - scarfWave * 0.5);
+        ctx.stroke();
+
+        // ペンギン本体（黒）
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 24, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // お腹（白）
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(2, 5, 17, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // オリンピック選手ビブ（ゼッケン）
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-10, -4, 18, 12);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9px "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('01', -1, 5);
+
+        // 頭
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(19, -5, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // ゴーグル付き目
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.ellipse(24, -7, 6, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(25, -7, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // くちばし
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(29, -6);
+        ctx.lineTo(40, -2);
+        ctx.lineTo(29, 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // 両翼（空中ではV字滑空で広げる）
+        const wingAngle = penguin.flapTimer > 0
+          ? Math.sin(performance.now() * 0.06) * 0.9
+          : (state === 'air' ? -0.35 : 0.15);
+        ctx.save();
+        ctx.translate(2, 0);
+        ctx.rotate(wingAngle);
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.ellipse(-6, 4, 14, 5.5, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      function drawParticlesAndPopups() {
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(toScreenX(p.x), toScreenY(p.y), p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 紙吹雪
+        for (const cf of confetti) {
+          ctx.save();
+          ctx.translate(toScreenX(cf.x), toScreenY(cf.y));
+          ctx.rotate(cf.rot);
+          ctx.fillStyle = cf.color;
+          ctx.fillRect(-cf.w / 2, -cf.h / 2, cf.w, cf.h);
+          ctx.restore();
+        }
+
+        // ポップアップ文字
+        for (const pop of popups) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pop.life);
+          ctx.font = `900 ${pop.size}px "Fredoka", "Zen Maru Gothic", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+          const sx = toScreenX(pop.x);
+          const sy = toScreenY(pop.y);
+          ctx.strokeText(pop.text, sx, sy);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, sx, sy);
+          ctx.restore();
+        }
+      }
+
+      function drawSnowAndEffects() {
+        // 降雪
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        for (const s of snowFlakes) {
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // スピード線
+        if (speedLinesAlpha > 0.02) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${speedLinesAlpha * 0.45})`;
+          ctx.lineWidth = 3;
+          for (let i = 0; i < 12; i++) {
+            const y = ((i * 97 + performance.now() * 0.4) % height);
+            const x = ((i * 231 - performance.now() * 2.4) % (width + 200) + width + 200) % (width + 200) - 100;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + 95, y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // PERFECT フラッシュ
+        if (flashAlpha > 0.01) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+      }
+
+      function loop(now) {
+        if (!lastTime) lastTime = now;
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        update(dt);
+
+        ctx.save();
+        if (camera.shake > 0.5) {
+          ctx.translate((Math.random() - 0.5) * camera.shake, (Math.random() - 0.5) * camera.shake);
+        }
+
+        drawBackground();
+        drawStadiumAndSlope();
+        drawRings();
+        drawPenguin();
+        drawParticlesAndPopups();
+        drawSnowAndEffects();
+
+        ctx.restore();
+        requestAnimationFrame(loop);
+      }
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resize);
+
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        handleAction();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && !e.repeat) {
+          e.preventDefault();
+          handleAction();
+        }
+      });
+
+      retryBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        resetGame();
+      });
+
+      shareXBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const text = `ペンギンスキージャンプ（オリンピック版）で ${currentDistance.toFixed(1)}m 飛んだ！（BEST: ${bestDistance.toFixed(1)}m） #ペンギンジャンプ`;
+        const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
+
+      muteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isMuted = sound.toggleMute();
+        iconSoundOn.classList.toggle('hidden', isMuted);
+        iconSoundOff.classList.toggle('hidden', !isMuted);
+      });
+
+      window.onload = function () {
+        resize();
+        initWeather();
+        resetGame();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
