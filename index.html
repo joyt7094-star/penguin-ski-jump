@@ -210,7 +210,7 @@
     </div>
   </div>
 
-  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.9</div>
+  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.10</div>
 
   <script>
     (function () {
@@ -220,8 +220,8 @@
       // 定数・ワールド設定（オリンピック級インフレ設計）
       // ==========================================
       const STORAGE_KEY = 'penguin_ski_jump_olympic_best_v1';
-      const RAMP_LENGTH = 560;        // 助走路の水平距離（70度の急斜面）
-      const RAMP_START_Y = 1397;      // 助走スタート高さ（70度斜面の頂上）
+      const RAMP_LENGTH = 560;        // 助走路の水平距離（50度の急斜面）
+      const RAMP_START_Y = 696;       // 助走スタート高さ（50度斜面の頂上）
       const RAMP_END_Y = 120;         // ジャンプ台先端高さ
       const SLOPE_START_X = 640;      // ランディングバーン開始位置（助走路の先）
       const SLOPE_DROP = 0.24;        // ランディングバーン傾斜（元の角度）
@@ -357,12 +357,12 @@
       // ==========================================
       // 地形関数：助走台 & 急勾配ランディングバーン
       // ==========================================
-      // 助走路は70度の急斜面。先端付近だけ8度まで緩やかに曲がる
+      // 助走路は50度の急斜面。先端付近だけ8度まで緩やかに曲がる
       function rampAngleDeg(t) {
-        if (t < 0.72) return 70;
+        if (t < 0.72) return 50;
         const u = (t - 0.72) / 0.28;
         const s = 3 * u * u - 2 * u * u * u;
-        return 70 + (8 - 70) * s;
+        return 50 + (8 - 50) * s;
       }
       function getRampY(x) {
         const t = Math.max(0, Math.min(1, x / RAMP_LENGTH));
@@ -526,7 +526,7 @@
         penguin.y = getRampY(0);
         penguin.vx = 130;
         penguin.vy = 0;
-        penguin.angle = 1.22; // 70度斜面に沿う向き
+        penguin.angle = 0.87; // 50度斜面に沿う向き
         penguin.flapTimer = 0;
         penguin.landActionDone = false;
         penguin.crashTimer = 0;
