@@ -210,7 +210,7 @@
     </div>
   </div>
 
-  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.4</div>
+  <div style="position:fixed; right:8px; bottom:6px; z-index:30; font-size:9px; font-weight:700; color:rgba(255,255,255,0.65); pointer-events:none;">v1.5</div>
 
   <script>
     (function () {
@@ -224,7 +224,7 @@
       const RAMP_START_Y = 340;       // 助走スタート高さ
       const RAMP_END_Y = 120;         // ジャンプ台先端高さ
       const SLOPE_START_X = 1820;     // ランディングバーン開始位置（助走路の先）
-      const SLOPE_DROP = 0.24;        // 急勾配のランディングバーン傾斜
+      const SLOPE_DROP = 0.48;        // 急勾配のランディングバーン傾斜
       const PIXELS_PER_METER = 9.5;   // 500m〜1500m+が狙えるスケール
       const GRAVITY = 560;            // 爽快に滞空する軽めの重力
 
@@ -447,9 +447,9 @@
       }
 
       function spawnRingAhead(fromX, baseY) {
-        const nextX = fromX + 490 + Math.random() * 230;
+        const nextX = fromX + Math.max(520, penguin.vx * 0.55) + Math.random() * 180;
         const slopeHere = getSlopeY(nextX);
-        const nextY = Math.max(slopeHere + 150, Math.min(slopeHere + 720, baseY + (Math.random() - 0.34) * 180));
+        const nextY = Math.max(slopeHere + 150, Math.min(slopeHere + 720, baseY + (Math.random() - 0.5) * 110));
         rings.push({
           x: nextX,
           y: nextY,
@@ -659,7 +659,7 @@
           for (const r of rings) {
             if (r.hit || r.missed) continue;
             const dist = Math.hypot(r.x - penguin.x, r.y - penguin.y);
-            if (dist < r.radius + 150 && dist < bestDist) {
+            if (dist < r.radius + 230 && dist < bestDist) {
               bestDist = dist;
               hitRing = r;
             }
@@ -668,12 +668,12 @@
           if (hitRing) {
             hitRing.hit = true;
             combo++;
-            const isPerfectRing = bestDist < hitRing.radius + 58;
+            const isPerfectRing = bestDist < hitRing.radius + 95;
             const bonusBoost = 1 + Math.min(combo * 0.18, 1.45);
             const perfectMult = isPerfectRing ? 1.28 : 1;
 
             penguin.vx = Math.min(penguin.vx + 185 * bonusBoost * perfectMult, 2100);
-            penguin.vy = Math.max(penguin.vy * 0.25 + 420 * perfectMult, 380);
+            penguin.vy = Math.max(penguin.vy * 0.35 + 380 * perfectMult, 340);
             penguin.flapTimer = 0.5;
             speedLinesAlpha = 1;
             camera.shake = isPerfectRing ? 14 : 9;
@@ -1187,7 +1187,7 @@
           if (isApproaching) {
             const norm = Math.max(0, Math.min(1, (dist - r.radius) / 380));
             const targetRadius = (r.radius + norm * 96) * camera.zoom;
-            const inSweetSpot = dist < r.radius + 150;
+            const inSweetSpot = dist < r.radius + 230;
             const pulse = 0.7 + 0.3 * Math.sin(performance.now() * 0.03);
 
             ctx.strokeStyle = inSweetSpot
